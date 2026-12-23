@@ -75,6 +75,9 @@
   --font-hand: "Caveat", "Segoe Script", cursive;
   --font-stamp: "Special Elite", "Courier New", serif;
   --header-h: 84px;
+  --ease-editorial: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-exit: cubic-bezier(0.4, 0, 0.2, 1);
+  --era-atmosphere: 820ms;
 }
 
 *,
@@ -85,6 +88,7 @@
 
 html {
   scroll-behavior: smooth;
+  scrollbar-gutter: stable;
 }
 
 html,
@@ -96,23 +100,23 @@ body {
 body {
   font-family: var(--font-body);
   color: var(--ink);
-  background:
+  background-color: var(--paper);
+  background-image:
     radial-gradient(1200px 500px at 50% -80px, var(--era-wash), transparent 70%),
-    repeating-linear-gradient(0deg, transparent, transparent 27px, rgba(39, 29, 46, 0.015) 28px),
-    var(--paper);
+    repeating-linear-gradient(0deg, transparent, transparent 27px, rgba(39, 29, 46, 0.015) 28px);
   min-height: 100vh;
   line-height: 1.5;
   transition:
-    background-color 0.42s ease,
-    --paper 0.42s ease,
-    --paper-2 0.42s ease,
-    --era-wash 0.42s ease,
-    --era-accent 0.42s ease,
-    --era-tag 0.42s ease,
-    --washi 0.42s ease,
-    --rod 0.42s ease,
-    --header-trim 0.42s ease,
-    --grain 0.42s ease;
+    background-color var(--era-atmosphere) var(--ease-editorial),
+    --paper var(--era-atmosphere) var(--ease-editorial),
+    --paper-2 var(--era-atmosphere) var(--ease-editorial),
+    --era-wash var(--era-atmosphere) var(--ease-editorial),
+    --era-accent var(--era-atmosphere) var(--ease-editorial),
+    --era-tag var(--era-atmosphere) var(--ease-editorial),
+    --washi var(--era-atmosphere) var(--ease-editorial),
+    --rod var(--era-atmosphere) var(--ease-editorial),
+    --header-trim var(--era-atmosphere) var(--ease-editorial),
+    --grain var(--era-atmosphere) var(--ease-editorial);
 }
 
 body::before {
@@ -126,6 +130,7 @@ body::before {
     repeating-linear-gradient(90deg, rgba(74, 45, 92, 0.05) 0 1px, transparent 1px 7px),
     repeating-linear-gradient(0deg, rgba(39, 29, 46, 0.04) 0 1px, transparent 1px 5px);
   mix-blend-mode: multiply;
+  transition: opacity var(--era-atmosphere) var(--ease-editorial);
 }
 
 body[data-era="70s"] {
@@ -230,7 +235,9 @@ a {
   background: color-mix(in srgb, var(--paper) 94%, white);
   border-bottom: 1px solid var(--line);
   box-shadow: inset 0 -3px 0 var(--header-trim);
-  transition: background 0.42s ease, box-shadow 0.42s ease;
+  transition:
+    background var(--era-atmosphere) var(--ease-editorial),
+    box-shadow var(--era-atmosphere) var(--ease-editorial);
 }
 
 .brand {
@@ -347,6 +354,7 @@ select:focus-visible {
   display: grid;
   place-items: center;
   padding: 0 4px;
+  transition: background var(--era-atmosphere) var(--ease-editorial);
 }
 
 .hero {
@@ -363,7 +371,7 @@ select:focus-visible {
   text-transform: uppercase;
   color: var(--era-accent);
   margin: 0 0 10px;
-  transition: color 0.42s ease;
+  transition: color var(--era-atmosphere) var(--ease-editorial);
 }
 
 .hero h1 {
@@ -400,7 +408,7 @@ select:focus-visible {
   top: 8px;
   height: 2px;
   background: linear-gradient(90deg, transparent, var(--rod) 8%, var(--rod) 92%, transparent);
-  transition: background 0.42s ease;
+  transition: background var(--era-atmosphere) var(--ease-editorial);
 }
 
 .era-rail {
@@ -428,6 +436,7 @@ select:focus-visible {
   height: 22px;
   margin: 0 auto;
   background: var(--rod);
+  transition: background var(--era-atmosphere) var(--ease-editorial);
 }
 
 .era-tag .tag-body {
@@ -442,6 +451,12 @@ select:focus-visible {
   clip-path: polygon(12% 0, 88% 0, 100% 12%, 100% 100%, 0 100%, 0 12%);
   padding: 18px 8px 12px;
   position: relative;
+  transform: translateY(0);
+  transition:
+    transform 450ms var(--ease-editorial),
+    background var(--era-atmosphere) var(--ease-editorial),
+    border-color var(--era-atmosphere) var(--ease-editorial),
+    box-shadow 450ms var(--ease-editorial);
 }
 
 .era-tag .tag-body::before {
@@ -475,22 +490,66 @@ select:focus-visible {
   background: var(--era-tag);
   border-color: var(--era-accent);
   box-shadow: 3px 8px 0 rgba(39, 29, 46, 0.12);
+  transform: translateY(10px);
+}
+
+.era-mood-block {
+  position: relative;
+  max-width: 36rem;
+  margin: 10px auto 0;
+  min-height: 4.6em;
+}
+
+.era-watermark {
+  position: absolute;
+  left: 50%;
+  top: 46%;
+  transform: translate(-50%, -50%);
+  margin: 0;
+  font-family: var(--font-display);
+  font-style: italic;
+  font-weight: 500;
+  font-size: clamp(2.2rem, 5.4vw, 3.2rem);
+  letter-spacing: 0.08em;
+  color: var(--era-accent);
+  opacity: 0;
+  pointer-events: none;
+  white-space: nowrap;
+  transition:
+    opacity 780ms var(--ease-editorial),
+    color var(--era-atmosphere) var(--ease-editorial);
+}
+
+.era-watermark.is-on {
+  opacity: 0.1;
 }
 
 .era-mood {
+  position: relative;
+  z-index: 1;
   text-align: center;
   font-family: var(--font-display);
   font-style: italic;
   font-size: 1.2rem;
   color: var(--ink-soft);
   max-width: 36rem;
-  margin: 8px auto 0;
+  margin: 0 auto;
   min-height: 3.2em;
-  transition: opacity 0.18s ease, color 0.42s ease;
+  transition:
+    opacity 340ms var(--ease-editorial),
+    transform 340ms var(--ease-editorial),
+    color var(--era-atmosphere) var(--ease-editorial);
 }
 
 .era-mood.is-fading {
   opacity: 0;
+  transform: translateY(-6px);
+}
+
+.era-mood.is-entering {
+  opacity: 0;
+  transform: translateY(6px);
+  transition: none;
 }
 
 .fresh-drops {
@@ -514,6 +573,7 @@ select:focus-visible {
   letter-spacing: 0.12em;
   text-transform: uppercase;
   color: var(--era-accent);
+  transition: color var(--era-atmosphere) var(--ease-editorial);
 }
 
 .fresh-head h2 {
@@ -688,6 +748,10 @@ select:focus-visible {
   padding: 6px 12px;
   cursor: pointer;
   font-size: 0.9rem;
+  transition:
+    background 0.18s ease,
+    color var(--era-atmosphere) var(--ease-editorial),
+    border-color 0.18s ease;
 }
 
 .chip[aria-pressed="true"] {
@@ -715,6 +779,7 @@ select:focus-visible {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 28px 22px;
+  overflow: visible;
 }
 
 .card {
@@ -781,11 +846,26 @@ select:focus-visible {
   transform: translateX(-50%) rotate(-2deg);
   background: color-mix(in srgb, var(--washi) 78%, white);
   box-shadow: 0 1px 0 rgba(39, 29, 46, 0.08);
-  transition: background 0.42s ease;
+  transition: background var(--era-atmosphere) var(--ease-editorial);
 }
 
-body[data-era="y2k"] .polaroid::before {
+.polaroid::after {
+  content: "";
+  position: absolute;
+  top: -8px;
+  left: 50%;
+  width: 54px;
+  height: 16px;
+  transform: translateX(-50%) rotate(-2deg);
   background: linear-gradient(90deg, #d8c8f4, #f0e4ff, #c8d8f4, #ead8f8);
+  box-shadow: 0 1px 0 rgba(39, 29, 46, 0.08);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--era-atmosphere) var(--ease-editorial);
+}
+
+body[data-era="y2k"] .polaroid::after {
+  opacity: 1;
 }
 
 .card:hover .polaroid-front,
@@ -869,6 +949,7 @@ body[data-era="y2k"] .polaroid::before {
   letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--era-accent);
+  transition: color var(--era-atmosphere) var(--ease-editorial);
 }
 
 .card h2 {
@@ -949,6 +1030,7 @@ body[data-era="y2k"] .polaroid::before {
   text-transform: uppercase;
   color: var(--era-accent);
   margin: 8px 0 4px;
+  transition: color var(--era-atmosphere) var(--ease-editorial);
 }
 
 .polaroid-back h3 {
@@ -1012,24 +1094,31 @@ body[data-era="y2k"] .polaroid::before {
   100% { transform: translate(-50%, -50%) rotate(-18deg) scale(1); opacity: 0.9; }
 }
 
-.card.is-sweep-out {
-  animation: rack-sweep-out 0.18s ease-in both;
-  animation-delay: calc(var(--sweep-i, 0) * 18ms);
+.card.is-era-exit,
+.empty-rack.is-era-exit {
+  opacity: 0;
+  transform: translateY(11px);
+  pointer-events: none;
+  transition:
+    opacity 260ms var(--ease-exit),
+    transform 260ms var(--ease-exit);
 }
 
-.card.is-sweep-in {
-  animation: rack-sweep-in 0.24s cubic-bezier(0.2, 0.8, 0.2, 1) both;
-  animation-delay: calc(var(--sweep-i, 0) * 22ms);
+.card.is-era-enter,
+.empty-rack.is-era-enter {
+  opacity: 0;
+  transform: translateY(16px) scale(0.985);
+  transition: none;
 }
 
-@keyframes rack-sweep-out {
-  from { opacity: 1; transform: translateX(0) rotate(0deg); }
-  to { opacity: 0; transform: translateX(-42px) rotate(-4deg); }
-}
-
-@keyframes rack-sweep-in {
-  from { opacity: 0; transform: translateX(48px) rotate(5deg); }
-  to { opacity: 1; transform: translateX(0) rotate(0deg); }
+.card.is-era-enter.is-era-enter-active,
+.empty-rack.is-era-enter.is-era-enter-active {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+  transition:
+    opacity 540ms var(--ease-editorial),
+    transform 540ms var(--ease-editorial);
+  transition-delay: calc(var(--stagger-i, 0) * 45ms);
 }
 
 .empty-rack {
@@ -1046,7 +1135,7 @@ body[data-era="y2k"] .polaroid::before {
   border-top: 1px solid var(--line);
   padding: 32px 22px 40px;
   background: var(--paper-2);
-  transition: background 0.42s ease;
+  transition: background var(--era-atmosphere) var(--ease-editorial);
 }
 
 .footer-inner {
@@ -1082,72 +1171,6 @@ body[data-era="y2k"] .polaroid::before {
   color: var(--ink-soft);
   font-size: 0.85rem;
   margin: 0;
-}
-
-.era-flash {
-  position: fixed;
-  inset: 0;
-  z-index: 70;
-  pointer-events: none;
-  display: grid;
-  place-items: center;
-  background: rgba(39, 29, 46, 0.18);
-}
-
-.era-flash[hidden] {
-  display: none;
-}
-
-.viewfinder {
-  position: relative;
-  width: min(520px, calc(100% - 48px));
-  height: min(280px, 42vh);
-  border: 2px solid rgba(247, 242, 236, 0.85);
-  background: rgba(39, 29, 46, 0.28);
-  animation: film-wipe 0.42s ease both;
-}
-
-.era-flash-date {
-  margin: 0;
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  font-family: var(--font-display);
-  font-style: italic;
-  font-size: clamp(2.4rem, 6vw, 3.6rem);
-  color: #f7f2ec;
-  letter-spacing: 0.04em;
-}
-
-.vf-corner {
-  position: absolute;
-  width: 22px;
-  height: 22px;
-  border: 2px solid #f7f2ec;
-}
-
-.vf-corner.tl { top: 10px; left: 10px; border-right: 0; border-bottom: 0; }
-.vf-corner.tr { top: 10px; right: 10px; border-left: 0; border-bottom: 0; }
-.vf-corner.bl { bottom: 10px; left: 10px; border-right: 0; border-top: 0; }
-.vf-corner.br { bottom: 10px; right: 10px; border-left: 0; border-top: 0; }
-
-.vf-hole {
-  position: absolute;
-  top: 12px;
-  bottom: 12px;
-  width: 10px;
-  background: repeating-linear-gradient(#f7f2ec 0 8px, transparent 8px 16px);
-  opacity: 0.7;
-}
-
-.vf-hole.left { left: 8px; }
-.vf-hole.right { right: 8px; }
-
-@keyframes film-wipe {
-  0% { clip-path: inset(0 100% 0 0); opacity: 0.2; }
-  35% { clip-path: inset(0 0 0 0); opacity: 1; }
-  100% { clip-path: inset(0 0 0 100%); opacity: 0; }
 }
 
 .collage-panel {
@@ -1711,14 +1734,19 @@ body[data-era="y2k"] .polaroid::before {
     transition: none !important;
   }
 
-  .card.is-sweep-out,
-  .card.is-sweep-in,
-  .sold-stamp.is-thump,
-  .viewfinder {
+  .sold-stamp.is-thump {
     animation: none !important;
   }
 
-  .era-flash {
+  .era-watermark {
     display: none !important;
+  }
+
+  .card.is-era-exit,
+  .card.is-era-enter,
+  .empty-rack.is-era-exit,
+  .empty-rack.is-era-enter {
+    opacity: 1 !important;
+    transform: none !important;
   }
 }

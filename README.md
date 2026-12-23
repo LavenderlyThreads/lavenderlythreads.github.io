@@ -14,7 +14,7 @@ Then visit `http://localhost:8080`.
 
 ## What is in the prototype
 
-- Era hanging tags for All Eras, 70s, 80s, 90s, and Y2K / 2000s, with swinging tags, rack sweeps, and decade atmosphere
+- Era hanging tags for All Eras, 70s, 80s, 90s, and Y2K / 2000s, with a slow cardstock sway, unhurried rack glide, and decade atmosphere crossfade
 - Fresh Off the Rack clothesline of the newest Oklahoma City drops
 - Flip-over Polaroid cards with handwritten flat measurements
 - Scrapbook Outfit Collage tray, persisted in `localStorage`
