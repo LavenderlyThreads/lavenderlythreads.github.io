@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
+  <circle cx="60" cy="62" r="50" fill="#e6d7ef"/>
+  <g transform="translate(60 18)">
+    <path d="M0 8 C-12 -1 -22 2 -19 12 C-16 20 -7 17 0 11 C7 17 16 20 19 12 C22 2 12 -1 0 8 Z" fill="#6b4a7c"/>
+    <circle cx="0" cy="9.5" r="3" fill="#5a3c6a"/>
+    <path d="M-2 12 C-7 22 -10 28 -6 31" fill="none" stroke="#6b4a7c" stroke-width="2" stroke-linecap="round"/>
+    <path d="M2 12 C7 22 10 28 6 31" fill="none" stroke="#6b4a7c" stroke-width="2" stroke-linecap="round"/>
+  </g>
+  <text x="60" y="64" text-anchor="middle" fill="#5a3d68" font-family="Georgia, serif" font-style="italic" font-size="13">LAVENDERLY</text>
+  <text x="60" y="80" text-anchor="middle" fill="#5a3d68" font-family="Georgia, serif" font-style="italic" font-size="13">THREADS</text>
+  <g transform="translate(78 86)" fill="#8a6a9a">
+    <path d="M0 22 C2 12 6 6 12 0" fill="none" stroke="#8a6a9a" stroke-width="1.3"/>
+    <ellipse cx="4" cy="16" rx="3.4" ry="1.6" transform="rotate(-28 4 16)"/>
+    <ellipse cx="7" cy="10" rx="3.2" ry="1.5" transform="rotate(-16 7 10)"/>
+    <ellipse cx="2" cy="12" rx="3" ry="1.4" transform="rotate(38 2 12)"/>
+  </g>
+</svg>
