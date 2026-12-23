@@ -45,11 +45,17 @@
 
   var els = {};
   var reduceMotion = false;
-  var eraAnim = { token: 0, timers: [] };
+  var eraAnim = { token: 0, timers: [], rackBusy: false };
   var tagPhysics = {};
   var pendulumRaf = 0;
   var lastPendulum = 0;
   var freshDrag = { active: false, moved: false, startX: 0, scroll: 0 };
+  var ERA_EXIT_MS = 260;
+  var ERA_ENTER_MS = 540;
+  var ERA_STAGGER_MS = 45;
+  var ERA_STAGGER_CAP = 5;
+  var TAG_SWAY_MS = 1200;
+  var MOOD_FADE_MS = 280;
 
   function $(id) {
     return document.getElementById(id);
@@ -204,16 +210,10 @@
     return REST_ANGLES[index] || 0;
   }
 
-  function restDrop(eraId) {
-    return state.era === eraId ? 10 : 0;
-  }
-
   function applyTagTransform(tag, index) {
     var id = tag.getAttribute("data-era");
-    var phys = tagPhysics[id] || { angle: restAngle(index, id), drop: restDrop(id) };
-    var drop = phys.drop;
-    if (state.era === id) drop = Math.max(drop, 10);
-    tag.style.transform = "rotate(" + phys.angle.toFixed(2) + "deg) translateY(" + drop.toFixed(2) + "px)";
+    var phys = tagPhysics[id] || { angle: restAngle(index, id) };
+    tag.style.transform = "rotate(" + phys.angle.toFixed(2) + "deg)";
   }
 
   function seedTagPhysics() {
@@ -221,9 +221,7 @@
     tags.forEach(function (tag, index) {
       var id = tag.getAttribute("data-era");
       if (!tagPhysics[id]) {
-        tagPhysics[id] = { angle: restAngle(index, id), vel: 0, drop: restDrop(id), dropVel: 0 };
-      } else {
-        tagPhysics[id].drop = restDrop(id);
+        tagPhysics[id] = { angle: restAngle(index, id), from: restAngle(index, id), amp: 0, start: 0, active: false };
       }
       applyTagTransform(tag, index);
     });
@@ -236,8 +234,6 @@
   }
 
   function tickPendulum(now) {
-    var dt = Math.min(0.032, (now - lastPendulum) / 1000);
-    lastPendulum = now;
     var tags = els.eraRail.querySelectorAll(".era-tag");
     var moving = false;
     tags.forEach(function (tag, index) {
@@ -245,20 +241,21 @@
       var phys = tagPhysics[id];
       if (!phys) return;
       var target = restAngle(index, id);
-      var targetDrop = restDrop(id);
-      var acc = -28 * (phys.angle - target) - 6.2 * phys.vel;
-      phys.vel += acc * dt;
-      phys.angle += phys.vel * dt;
-      var dropAcc = -34 * (phys.drop - targetDrop) - 8 * phys.dropVel;
-      phys.dropVel += dropAcc * dt;
-      phys.drop += phys.dropVel * dt;
-      if (Math.abs(phys.vel) > 0.04 || Math.abs(phys.angle - target) > 0.05 || Math.abs(phys.dropVel) > 0.04 || Math.abs(phys.drop - targetDrop) > 0.08) {
-        moving = true;
-      } else {
+      if (!phys.active) {
         phys.angle = target;
-        phys.vel = 0;
-        phys.drop = targetDrop;
-        phys.dropVel = 0;
+        applyTagTransform(tag, index);
+        return;
+      }
+      var p = Math.min(1, (now - phys.start) / TAG_SWAY_MS);
+      var settle = 1 - Math.pow(1 - p, 3);
+      var envelope = Math.pow(1 - p, 1.45);
+      var sway = phys.amp * envelope * Math.sin(Math.PI * 2.05 * p);
+      phys.angle = phys.from + (target - phys.from) * settle + sway;
+      if (p < 1) moving = true;
+      else {
+        phys.angle = target;
+        phys.active = false;
+        phys.amp = 0;
       }
       applyTagTransform(tag, index);
     });
@@ -269,39 +266,102 @@
   function swingTags(clickedId) {
     var tags = Array.prototype.slice.call(els.eraRail.querySelectorAll(".era-tag"));
     var idx = -1;
+    var now = performance.now();
     tags.forEach(function (tag, i) {
       if (tag.getAttribute("data-era") === clickedId) idx = i;
     });
     tags.forEach(function (tag, i) {
       var id = tag.getAttribute("data-era");
-      if (!tagPhysics[id]) tagPhysics[id] = { angle: restAngle(i, id), vel: 0, drop: restDrop(id), dropVel: 0 };
+      if (!tagPhysics[id]) {
+        tagPhysics[id] = { angle: restAngle(i, id), from: restAngle(i, id), amp: 0, start: 0, active: false };
+      }
       var dist = i - idx;
       if (reduceMotion) {
         tagPhysics[id].angle = restAngle(i, id);
-        tagPhysics[id].drop = restDrop(id);
+        tagPhysics[id].active = false;
         applyTagTransform(tag, i);
         return;
       }
-      if (dist === 0) {
-        tagPhysics[id].vel += 16;
-        tagPhysics[id].dropVel += 18;
-      } else if (Math.abs(dist) === 1) {
-        tagPhysics[id].vel += dist > 0 ? -11 : 11;
-      } else if (Math.abs(dist) === 2) {
-        tagPhysics[id].vel += dist > 0 ? 6 : -6;
-      }
+      var amp = 1.2;
+      if (dist === 0) amp = 3;
+      else if (Math.abs(dist) === 1) amp = 2.15;
+      else if (Math.abs(dist) === 2) amp = 1.45;
+      var dir = dist === 0 ? 1 : dist > 0 ? -1 : 1;
+      tagPhysics[id].from = tagPhysics[id].angle;
+      tagPhysics[id].amp = amp * dir;
+      tagPhysics[id].start = now;
+      tagPhysics[id].active = true;
     });
     startPendulum();
   }
 
-  function showEraFlash(era) {
-    if (reduceMotion) return;
+  function showEraWatermark(era) {
+    if (reduceMotion || !els.watermark) return;
     var meta = eraMeta(era);
-    els.flashDate.textContent = meta ? meta.flash : era;
-    els.flash.hidden = false;
+    els.watermark.textContent = meta ? meta.flash : era;
+    els.watermark.classList.remove("is-on");
+    void els.watermark.offsetWidth;
+    els.watermark.classList.add("is-on");
     later(function () {
-      els.flash.hidden = true;
-    }, 430);
+      els.watermark.classList.remove("is-on");
+    }, 760);
+  }
+
+  function transitionMood(mood) {
+    els.mood.classList.remove("is-entering");
+    els.mood.classList.add("is-fading");
+    later(function () {
+      els.mood.textContent = mood ? mood.mood : "";
+      els.mood.classList.remove("is-fading");
+      els.mood.classList.add("is-entering");
+      requestAnimationFrame(function () {
+        requestAnimationFrame(function () {
+          els.mood.classList.remove("is-entering");
+        });
+      });
+    }, MOOD_FADE_MS);
+  }
+
+  function lockRackHeight() {
+    var height = els.rack.getBoundingClientRect().height;
+    els.rack.style.transition = "none";
+    els.rack.style.height = height + "px";
+  }
+
+  function releaseRackHeight() {
+    els.rack.style.transition = "";
+    els.rack.style.height = "";
+    eraAnim.rackBusy = false;
+  }
+
+  function interpolateRackHeight(token) {
+    var from = els.rack.getBoundingClientRect().height;
+    els.rack.style.transition = "none";
+    els.rack.style.height = "auto";
+    var to = els.rack.getBoundingClientRect().height;
+    els.rack.style.height = from + "px";
+    void els.rack.offsetHeight;
+    els.rack.style.transition = "height 720ms cubic-bezier(0.22, 1, 0.36, 1)";
+    els.rack.style.height = to + "px";
+    later(function () {
+      if (token !== eraAnim.token) return;
+      releaseRackHeight();
+    }, 740);
+  }
+
+  function rackMotionNodes() {
+    return els.rack.querySelectorAll(".card, .empty-rack");
+  }
+
+  function resetRackMotion() {
+    rackMotionNodes().forEach(function (node) {
+      node.classList.remove("is-era-exit", "is-era-enter", "is-era-enter-active");
+      node.style.removeProperty("--stagger-i");
+      node.style.opacity = "";
+      node.style.transform = "";
+      node.style.transition = "";
+    });
+    releaseRackHeight();
   }
 
   function setEra(era, opts) {
@@ -316,6 +376,7 @@
     if (animate) {
       clearEraTimers();
       eraAnim.token += 1;
+      if (els.watermark) els.watermark.classList.remove("is-on");
     }
     state.era = era;
     document.body.setAttribute("data-era", era);
@@ -323,16 +384,14 @@
     renderEras(true);
     if (opts.swing !== false) swingTags(era);
     if (animate && !reduceMotion) {
-      els.mood.classList.add("is-fading");
-      later(function () {
-        els.mood.textContent = mood ? mood.mood : "";
-        els.mood.classList.remove("is-fading");
-      }, 140);
-      showEraFlash(era);
+      transitionMood(mood);
+      showEraWatermark(era);
       sweepRack();
     } else {
       els.mood.textContent = mood ? mood.mood : "";
-      els.mood.classList.remove("is-fading");
+      els.mood.classList.remove("is-fading", "is-entering");
+      if (els.watermark) els.watermark.classList.remove("is-on");
+      resetRackMotion();
       renderRack();
     }
     renderFreshDrops();
@@ -340,17 +399,25 @@
 
   function renderEras(keepPhysics) {
     if (!keepPhysics) tagPhysics = {};
-    els.eraRail.innerHTML = window.LT_ERAS.map(function (era) {
-      var pressed = state.era === era.id ? "true" : "false";
-      return (
-        '<button class="era-tag" type="button" data-era="' + era.id + '" aria-pressed="' + pressed + '">' +
-        '<span class="string" aria-hidden="true"></span>' +
-        '<span class="tag-body">' +
-        '<span class="era-name">' + era.short + "</span>" +
-        '<span class="era-meta">' + (era.id === "all" ? "full rack" : "decade") + "</span>" +
-        "</span></button>"
-      );
-    }).join("");
+    var tags = els.eraRail.querySelectorAll(".era-tag");
+    if (!tags.length) {
+      els.eraRail.innerHTML = window.LT_ERAS.map(function (era) {
+        var pressed = state.era === era.id ? "true" : "false";
+        return (
+          '<button class="era-tag" type="button" data-era="' + era.id + '" aria-pressed="' + pressed + '">' +
+          '<span class="string" aria-hidden="true"></span>' +
+          '<span class="tag-body">' +
+          '<span class="era-name">' + era.short + "</span>" +
+          '<span class="era-meta">' + (era.id === "all" ? "full rack" : "decade") + "</span>" +
+          "</span></button>"
+        );
+      }).join("");
+    } else {
+      tags.forEach(function (tag) {
+        var id = tag.getAttribute("data-era");
+        tag.setAttribute("aria-pressed", state.era === id ? "true" : "false");
+      });
+    }
     seedTagPhysics();
   }
 
@@ -433,7 +500,20 @@
   }
 
   function renderRack() {
+    if (eraAnim.rackBusy) {
+      clearEraTimers();
+      eraAnim.token += 1;
+      resetRackMotion();
+    }
     paintRack();
+  }
+
+  function freezeNodeMotion(node) {
+    var style = window.getComputedStyle(node);
+    node.style.transition = "none";
+    node.style.opacity = style.opacity;
+    node.style.transform = style.transform === "none" ? "translateY(0px) scale(1)" : style.transform;
+    node.classList.remove("is-era-exit", "is-era-enter", "is-era-enter-active");
   }
 
   function sweepRack() {
@@ -442,30 +522,59 @@
       paintRack();
       return;
     }
-    var cards = els.rack.querySelectorAll(".card");
-    if (!cards.length) {
+    eraAnim.rackBusy = true;
+    lockRackHeight();
+    var nodes = rackMotionNodes();
+    if (!nodes.length) {
       paintRack();
       incomingSweep(token);
       return;
     }
-    cards.forEach(function (card, i) {
-      card.style.setProperty("--sweep-i", String(i));
-      card.classList.add("is-sweep-out");
+    nodes.forEach(freezeNodeMotion);
+    void els.rack.offsetWidth;
+    nodes.forEach(function (node) {
+      node.style.transition = "opacity " + ERA_EXIT_MS + "ms cubic-bezier(0.4, 0, 0.2, 1), transform " + ERA_EXIT_MS + "ms cubic-bezier(0.4, 0, 0.2, 1)";
+      node.style.opacity = "0";
+      node.style.transform = "translateY(11px) scale(1)";
+      node.classList.add("is-era-exit");
     });
     later(function () {
       if (token !== eraAnim.token) return;
       paintRack();
       incomingSweep(token);
-    }, 190);
+    }, ERA_EXIT_MS);
   }
 
   function incomingSweep(token) {
     if (token !== eraAnim.token) return;
-    var cards = els.rack.querySelectorAll(".card");
-    cards.forEach(function (card, i) {
-      card.style.setProperty("--sweep-i", String(Math.min(i, 8)));
-      card.classList.add("is-sweep-in");
+    var nodes = rackMotionNodes();
+    nodes.forEach(function (node, i) {
+      node.style.opacity = "";
+      node.style.transform = "";
+      node.style.transition = "";
+      node.classList.remove("is-era-exit");
+      node.classList.add("is-era-enter");
+      node.style.setProperty("--stagger-i", String(Math.min(i, ERA_STAGGER_CAP)));
     });
+    interpolateRackHeight(token);
+    void els.rack.offsetWidth;
+    requestAnimationFrame(function () {
+      if (token !== eraAnim.token) return;
+      nodes.forEach(function (node) {
+        node.classList.add("is-era-enter-active");
+      });
+    });
+    var lastDelay = Math.min(Math.max(nodes.length - 1, 0), ERA_STAGGER_CAP) * ERA_STAGGER_MS;
+    later(function () {
+      if (token !== eraAnim.token) return;
+      nodes.forEach(function (node) {
+        node.classList.remove("is-era-enter", "is-era-enter-active");
+        node.style.removeProperty("--stagger-i");
+        node.style.opacity = "";
+        node.style.transform = "";
+        node.style.transition = "";
+      });
+    }, ERA_ENTER_MS + lastDelay + 40);
   }
 
   function renderFreshDrops() {
@@ -1230,6 +1339,7 @@
     els = {
       eraRail: $("era-rail"),
       mood: $("era-mood"),
+      watermark: $("era-watermark"),
       categoryChips: $("category-chips"),
       sizeChips: $("size-chips"),
       search: $("search"),
@@ -1256,8 +1366,6 @@
       googleModal: $("google-modal"),
       googleBody: $("google-body"),
       toast: $("toast"),
-      flash: $("era-flash"),
-      flashDate: $("era-flash-date"),
       freshTrack: $("fresh-track"),
       freshPrev: $("fresh-prev"),
       freshNext: $("fresh-next"),
