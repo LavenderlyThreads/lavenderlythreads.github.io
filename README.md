@@ -14,10 +14,12 @@ Then visit `http://localhost:8080`.
 
 ## What is in the prototype
 
-- Era hanging tags for All Eras, 70s, 80s, 90s, and Y2K / 2000s
-- Category, size, search, and price sorting
-- Product lookbook cards with a detail modal
+- Era hanging tags for All Eras, 70s, 80s, 90s, and Y2K / 2000s, with swinging tags, rack sweeps, and decade atmosphere
+- Fresh Off the Rack clothesline of the newest Oklahoma City drops
+- Flip-over Polaroid cards with handwritten flat measurements
+- Scrapbook Outfit Collage tray, persisted in `localStorage`
+- Product modal with a stitched care tag and SVG measurement diagram
 - Bag drawer persisted in `localStorage`
-- Prototype Google sign-in, guest checkout, wishlist, and order history
+- Prototype Google sign-in, guest checkout, wishlist, order history, and a distressed SOLD ink stamp
 
 Checkout is simulated. Auth is structured so Firebase Auth or Supabase Auth can replace the prototype later.

@@ -339,11 +339,11 @@ window.LT_CATALOG = [
 ];
 
 window.LT_ERAS = [
-  { id: "all", label: "All Eras", short: "All", mood: "Vintage to Y2K, hung daily in Oklahoma City. Pick a decade and the rack follows." },
-  { id: "70s", label: "70s", short: "70s", mood: "Prairie florals, suede fringe, and long hems that move when you walk." },
-  { id: "80s", label: "80s", short: "80s", mood: "Lace camisoles, high-waist denim, and a little power in the shoulder." },
-  { id: "90s", label: "90s", short: "90s", mood: "90s Diva Glam and vintage bombshell: satin slips, swirl corsets, mesh minis." },
-  { id: "y2k", label: "Y2K / 2000s", short: "Y2K", mood: "Y2K Summer 2005 McBling babydolls, velour tracksets, and rhinestone baby tees." }
+  { id: "all", label: "All Eras", short: "All", flash: "All eras", mood: "Vintage to Y2K, hung daily in Oklahoma City. Pick a decade and the rack follows." },
+  { id: "70s", label: "70s", short: "70s", flash: "1970s", mood: "Prairie florals, suede fringe, and long hems that move when you walk." },
+  { id: "80s", label: "80s", short: "80s", flash: "1980s", mood: "Lace camisoles, high-waist denim, and a little power in the shoulder." },
+  { id: "90s", label: "90s", short: "90s", flash: "1990s", mood: "90s Diva Glam and vintage bombshell: satin slips, swirl corsets, mesh minis." },
+  { id: "y2k", label: "Y2K / 2000s", short: "Y2K", flash: "Y2K", mood: "Y2K Summer 2005 McBling babydolls, velour tracksets, and rhinestone baby tees." }
 ];
 
 window.LT_CATEGORIES = [
@@ -356,3 +356,30 @@ window.LT_CATEGORIES = [
 ];
 
 window.LT_SIZES = ["all", "XS", "S", "M", "L", "XL"];
+
+(function () {
+  var extras = {
+    "lt-01": { dropped: "2026-12-18", silhouette: "dress", styleTip: "Pairs with a cropped cardigan or a thin gold chain." },
+    "lt-02": { dropped: "2026-12-20", silhouette: "top", styleTip: "Pairs with low-rise denim or a tiny shoulder bag." },
+    "lt-03": { dropped: "2026-12-21", silhouette: "set", styleTip: "Pairs with fuzzy slides or a black tank worn out." },
+    "lt-04": { dropped: "2026-12-12", silhouette: "top", styleTip: "Pairs with high-waist trousers or a satin mini." },
+    "lt-05": { dropped: "2026-12-14", silhouette: "top", styleTip: "Pairs with a denim mini or low-rise sweats." },
+    "lt-06": { dropped: "2026-12-11", silhouette: "top", styleTip: "Pairs with a midi skirt or tucked into mom jeans." },
+    "lt-07": { dropped: "2026-12-15", silhouette: "dress", styleTip: "Pairs with leather sandals and a woven belt." },
+    "lt-08": { dropped: "2026-12-19", silhouette: "set", styleTip: "Pairs with a white tank or tiny sunglasses." },
+    "lt-09": { dropped: "2026-12-13", silhouette: "dress", styleTip: "Pairs with platform loafers or a cropped leather jacket." },
+    "lt-10": { dropped: "2026-12-10", silhouette: "bottom", styleTip: "Pairs with the lace cami and a small gold buckle." },
+    "lt-11": { dropped: "2026-12-22", silhouette: "top", styleTip: "Pairs with low-rise cargos or the leopard pajama pants." },
+    "lt-12": { dropped: "2026-12-09", silhouette: "top", styleTip: "Pairs with a white tee, mom jeans, and stacked rings." },
+    "lt-13": { dropped: "2026-12-08", silhouette: "dress", styleTip: "Pairs with the plum slip or slow morning coffee." },
+    "lt-14": { dropped: "2026-12-17", silhouette: "bottom", styleTip: "Pairs with the rhinestone baby tee and chunky sneakers." },
+    "lt-15": { dropped: "2026-11-28", silhouette: "top", styleTip: "Pairs with the lace cami, sleeves pushed, gold hoops." },
+    "lt-16": { dropped: "2026-11-20", silhouette: "dress", styleTip: "Pairs with a cropped knit and Mary Janes." }
+  };
+  window.LT_CATALOG.forEach(function (item) {
+    var extra = extras[item.id] || {};
+    item.dropped = extra.dropped || "2026-12-01";
+    item.silhouette = extra.silhouette || "top";
+    item.styleTip = extra.styleTip || item.styling;
+  });
+})();

@@ -8,7 +8,7 @@
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500;1,600&family=IBM+Plex+Mono:wght@400;500&family=Nunito+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;600&family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500;1,600&family=IBM+Plex+Mono:wght@400;500&family=Nunito+Sans:wght@400;600;700&family=Special+Elite&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/styles.css">
 </head>
 <body data-era="all">
@@ -26,6 +26,14 @@
     <div class="header-actions">
       <button class="ghost-btn" type="button" id="account-btn" aria-haspopup="dialog" aria-label="Open account">
         <span class="label">Account</span>
+      </button>
+      <button class="icon-btn" type="button" id="collage-btn" aria-label="Open outfit collage" aria-controls="collage-panel">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+          <path d="M12 3v10"/>
+          <path d="M8 7h8"/>
+          <rect x="5" y="13" width="14" height="8" rx="1.2"/>
+        </svg>
+        <span class="collage-count hidden" id="collage-count">0</span>
       </button>
       <button class="icon-btn" type="button" id="wish-btn" aria-label="Open wishlist">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
@@ -55,6 +63,23 @@
       <div class="clothesline" aria-hidden="true"></div>
       <div class="era-rail" id="era-rail" role="toolbar" aria-label="Clothing eras"></div>
       <p class="era-mood" id="era-mood"></p>
+    </section>
+
+    <section class="fresh-drops" aria-labelledby="fresh-heading">
+      <div class="fresh-head">
+        <div>
+          <p class="fresh-kicker">Oklahoma City rack</p>
+          <h2 id="fresh-heading">Fresh Off the Rack</h2>
+        </div>
+        <div class="fresh-nav">
+          <button class="icon-btn" type="button" id="fresh-prev" aria-label="Scroll fresh drops left">‹</button>
+          <button class="icon-btn" type="button" id="fresh-next" aria-label="Scroll fresh drops right">›</button>
+        </div>
+      </div>
+      <div class="fresh-line">
+        <div class="fresh-twine" aria-hidden="true"></div>
+        <div class="fresh-track" id="fresh-track" tabindex="0" aria-label="Newest drops clothesline"></div>
+      </div>
     </section>
 
     <section class="toolbar" aria-label="Rack filters">
@@ -97,6 +122,26 @@
       <p class="fine-print">Prototype storefront. Checkout is simulated. Pieces shown are a curated sample of the Lavenderly Threads rack.</p>
     </div>
   </footer>
+
+  <div class="era-flash" id="era-flash" hidden>
+    <div class="viewfinder" aria-hidden="true">
+      <span class="vf-hole left"></span>
+      <span class="vf-hole right"></span>
+      <span class="vf-corner tl"></span>
+      <span class="vf-corner tr"></span>
+      <span class="vf-corner bl"></span>
+      <span class="vf-corner br"></span>
+      <p class="era-flash-date" id="era-flash-date">1990s</p>
+    </div>
+  </div>
+
+  <aside class="collage-panel" id="collage-panel" role="dialog" aria-modal="false" aria-labelledby="collage-title" hidden>
+    <div class="drawer-head">
+      <h2 id="collage-title">Outfit Collage</h2>
+      <button class="icon-btn" type="button" id="collage-close" aria-label="Close outfit collage">×</button>
+    </div>
+    <div class="collage-body" id="collage-body"></div>
+  </aside>
 
   <div class="overlay" id="overlay" hidden></div>
 

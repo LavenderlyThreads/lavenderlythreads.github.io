@@ -314,6 +314,108 @@
     return scene(product, draw(product));
   };
 
+  function careIcon(kind) {
+    var common = 'fill="none" stroke="#5a4638" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"';
+    if (kind === "wash") {
+      return '<svg viewBox="0 0 28 28" aria-hidden="true"><path ' + common + ' d="M5 10h18l-1.4 12H6.4L5 10z"/><path ' + common + ' d="M8 10c1.4-3 3.2-4.5 6-4.5S18.6 7 20 10"/><path ' + common + ' d="M9 16c1.2 1.4 2.6 1.4 3.8 0s2.6-1.4 3.8 0 2.6 1.4 3.8 0"/></svg>';
+    }
+    if (kind === "no-bleach") {
+      return '<svg viewBox="0 0 28 28" aria-hidden="true"><path ' + common + ' d="M14 5l8 16H6L14 5z"/><path ' + common + ' d="M8 8l12 12M20 8L8 20"/></svg>';
+    }
+    if (kind === "iron") {
+      return '<svg viewBox="0 0 28 28" aria-hidden="true"><path ' + common + ' d="M6 18h16l-2-7H10L6 18z"/><path ' + common + ' d="M10 11V8h7"/><circle cx="18.5" cy="14.5" r="0.8" fill="#5a4638"/></svg>';
+    }
+    if (kind === "dry") {
+      return '<svg viewBox="0 0 28 28" aria-hidden="true"><circle ' + common + ' cx="14" cy="14" r="8"/><path ' + common + ' d="M14 8v12"/></svg>';
+    }
+    return '<svg viewBox="0 0 28 28" aria-hidden="true"><rect ' + common + ' x="6" y="7" width="16" height="14" rx="1.5"/><path ' + common + ' d="M10 12h8M10 16h5"/></svg>';
+  }
+
+  function silhouettePath(kind) {
+    if (kind === "dress") {
+      return '<path d="M78 28 C86 18 114 18 122 28 L130 52 L124 64 L132 168 C110 180 90 180 68 168 L76 64 L70 52 Z" fill="#efe4d4" stroke="#6b5344" stroke-width="1.6"/>' +
+        '<path d="M86 30 C90 22 96 22 98 30 M114 30 C110 22 104 22 102 30" fill="none" stroke="#6b5344" stroke-width="1.5"/>';
+    }
+    if (kind === "bottom") {
+      return '<path d="M72 36 H128 L124 78 L132 176 H104 L100 96 L96 176 H68 L76 78 Z" fill="#efe4d4" stroke="#6b5344" stroke-width="1.6"/>' +
+        '<path d="M72 36 H128 V54 H72 Z" fill="#e4d4c0" stroke="#6b5344" stroke-width="1.4"/>';
+    }
+    if (kind === "set") {
+      return '<path d="M70 26 L52 48 L66 58 L78 42 L74 92 H126 L122 42 L134 58 L148 48 L130 26 C116 16 84 16 70 26 Z" fill="#efe4d4" stroke="#6b5344" stroke-width="1.6"/>' +
+        '<path d="M78 102 H122 L128 176 H106 L100 124 L94 176 H72 Z" fill="#efe4d4" stroke="#6b5344" stroke-width="1.6"/>';
+    }
+    return '<path d="M70 34 L46 58 L62 70 L78 50 L74 118 H126 L122 50 L138 70 L154 58 L130 34 C116 22 84 22 70 34 Z" fill="#efe4d4" stroke="#6b5344" stroke-width="1.6"/>' +
+      '<path d="M86 36 C94 48 106 48 114 36" fill="none" stroke="#6b5344" stroke-width="1.5"/>';
+  }
+
+  window.LT_measureDiagram = function (product) {
+    var kind = product.silhouette || "top";
+    var m = product.measurements || {};
+    var pit = m.pit && m.pit !== "n/a" ? m.pit : "";
+    var waist = m.waist || "";
+    var length = m.length || "";
+    var pitY = kind === "bottom" ? 70 : kind === "set" ? 58 : 62;
+    var waistY = kind === "dress" ? 92 : kind === "bottom" ? 54 : kind === "set" ? 108 : 96;
+    var lenTop = kind === "bottom" ? 36 : 28;
+    var lenBot = kind === "set" ? 176 : kind === "dress" ? 172 : kind === "bottom" ? 176 : 118;
+    return (
+      '<svg class="measure-svg" viewBox="0 0 220 200" role="img" aria-label="Flat measurement diagram for ' +
+      String(product.name || "this piece").replace(/"/g, "") +
+      '">' +
+      '<rect width="220" height="200" fill="#f7f0e6"/>' +
+      '<g transform="translate(10 4)">' +
+      silhouettePath(kind) +
+      (pit
+        ? '<path d="M62 ' + pitY + " H138\" stroke=\"#6b4a7c\" stroke-width=\"1.2\"/>" +
+          '<path d="M62 ' + (pitY - 4) + " V" + (pitY + 4) + " M138 " + (pitY - 4) + " V" + (pitY + 4) + '" stroke="#6b4a7c" stroke-width="1.2"/>' +
+          '<text x="100" y="' + (pitY - 7) + '" text-anchor="middle" fill="#4a2d5c" font-size="9" font-family="IBM Plex Mono, monospace">pit ' + pit + "</text>"
+        : "") +
+      (waist
+        ? '<path d="M70 ' + waistY + " H130\" stroke=\"#8a4d62\" stroke-width=\"1.2\"/>" +
+          '<path d="M70 ' + (waistY - 4) + " V" + (waistY + 4) + " M130 " + (waistY - 4) + " V" + (waistY + 4) + '" stroke="#8a4d62" stroke-width="1.2"/>' +
+          '<text x="100" y="' + (waistY + 14) + '" text-anchor="middle" fill="#6b3048" font-size="9" font-family="IBM Plex Mono, monospace">waist ' + waist + "</text>"
+        : "") +
+      (length
+        ? '<path d="M150 ' + lenTop + " V" + lenBot + '" stroke="#3d5a40" stroke-width="1.2"/>' +
+          '<path d="M146 ' + lenTop + " H154 M146 " + lenBot + " H154\" stroke=\"#3d5a40\" stroke-width=\"1.2\"/>" +
+          '<text x="156" y="' + Math.round((lenTop + lenBot) / 2) + '" fill="#3d5a40" font-size="9" font-family="IBM Plex Mono, monospace">len</text>' +
+          '<text x="156" y="' + (Math.round((lenTop + lenBot) / 2) + 12) + '" fill="#3d5a40" font-size="8" font-family="IBM Plex Mono, monospace">' + length + "</text>"
+        : "") +
+      "</g></svg>"
+    );
+  };
+
+  window.LT_careTag = function (product) {
+    return (
+      '<div class="care-tag">' +
+      '<p class="care-brand">Lavenderly Threads</p>' +
+      '<p class="care-meta">' + product.eraLabel + " · Size " + product.size + "</p>" +
+      '<div class="care-symbols" aria-hidden="true">' +
+      careIcon("wash") + careIcon("no-bleach") + careIcon("iron") + careIcon("dry") +
+      "</div>" +
+      '<p class="care-fabric">' + product.fabric + "</p>" +
+      '<p class="care-grade">Grade ' + product.conditionGrade + " · " + product.condition + "</p>" +
+      '<p class="care-flat">Measured flat, Oklahoma City rack</p>' +
+      "</div>"
+    );
+  };
+
+  window.LT_eraStamp = function (era) {
+    if (era === "70s") {
+      return '<span class="era-stamp stamp-daisy" aria-hidden="true"><svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="4" fill="#c4783a"/><g fill="#e8c56a"><ellipse cx="16" cy="7" rx="3.2" ry="5"/><ellipse cx="16" cy="25" rx="3.2" ry="5"/><ellipse cx="7" cy="16" rx="5" ry="3.2"/><ellipse cx="25" cy="16" rx="5" ry="3.2"/><ellipse cx="9.5" cy="9.5" rx="3" ry="4.4" transform="rotate(-45 9.5 9.5)"/><ellipse cx="22.5" cy="9.5" rx="3" ry="4.4" transform="rotate(45 22.5 9.5)"/><ellipse cx="9.5" cy="22.5" rx="3" ry="4.4" transform="rotate(45 9.5 22.5)"/><ellipse cx="22.5" cy="22.5" rx="3" ry="4.4" transform="rotate(-45 22.5 22.5)"/></g></svg></span>';
+    }
+    if (era === "80s") {
+      return '<span class="era-stamp stamp-price" aria-hidden="true">$ thrift</span>';
+    }
+    if (era === "90s") {
+      return '<span class="era-stamp stamp-heart" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M16 27s-9-5.6-9-12.2A5.2 5.2 0 0 1 16 10a5.2 5.2 0 0 1 9 4.8C25 21.4 16 27 16 27z" fill="#8e96a3" stroke="#4d5560" stroke-width="1.2"/><path d="M12 13.5c.6-1.4 2-2 3.2-1.4" fill="none" stroke="#f4f6f8" stroke-width="1.2" stroke-linecap="round"/></svg></span>';
+    }
+    if (era === "y2k") {
+      return '<span class="era-stamp stamp-butterfly" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M16 16c-3-6-10-7-11-2 3 1 6 1 8 3-3 1-6 3-5 6 4 0 7-3 8-7 1 4 4 7 8 7 1-3-2-5-5-6 2-2 5-2 8-3-1-5-8-4-11 2z" fill="#d8c4f0" stroke="#8a6aaa" stroke-width="1"/><circle cx="12" cy="13" r="1.1" fill="#fff"/><circle cx="20" cy="13" r="1.1" fill="#fff"/><circle cx="16" cy="17" r="1.1" fill="#f4e8a8"/></svg></span>';
+    }
+    return '<span class="era-stamp stamp-sprig" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M10 26 C12 18 16 12 24 6" fill="none" stroke="#6b4a7c" stroke-width="1.4"/><ellipse cx="14" cy="20" rx="3.4" ry="1.6" fill="#8a6a9a" transform="rotate(-30 14 20)"/><ellipse cx="17" cy="15" rx="3.2" ry="1.5" fill="#8a6a9a" transform="rotate(-18 17 15)"/><ellipse cx="20" cy="10" rx="2.8" ry="1.3" fill="#8a6a9a"/><ellipse cx="12" cy="16" rx="3" ry="1.4" fill="#8a6a9a" transform="rotate(40 12 16)"/></svg></span>';
+  };
+
   window.LT_logoSvg = function (opts) {
     opts = opts || {};
     var size = opts.size || 72;
