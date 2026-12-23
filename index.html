@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Lavenderly Threads | Vintage to Y2K, Oklahoma City</title>
+  <meta name="description" content="Lavenderly Threads is an Oklahoma City vintage boutique. Shop one of one pieces from the 70s through Y2K, including sleepwear drops, slip gowns, and McBling tops.">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500;1,600&family=IBM+Plex+Mono:wght@400;500&family=Nunito+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body data-era="all">
+  <a class="skip-link" href="#rack">Skip to the rack</a>
+  <div class="ship-bar">Free domestic shipping on orders $50 and up</div>
+
+  <header class="site-header">
+    <a class="brand" href="#top" id="brand-link">
+      <span id="brand-logo"></span>
+      <span class="brand-text">
+        <span class="brand-name">Lavenderly Threads</span>
+        <span class="brand-loc">Oklahoma City</span>
+      </span>
+    </a>
+    <div class="header-actions">
+      <button class="ghost-btn" type="button" id="account-btn" aria-haspopup="dialog" aria-label="Open account">
+        <span class="label">Account</span>
+      </button>
+      <button class="icon-btn" type="button" id="wish-btn" aria-label="Open wishlist">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+          <path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2 4 4 0 0 1 7 2c0 5.6-7 10-7 10z"/>
+        </svg>
+        <span class="wish-count hidden" id="wish-count">0</span>
+      </button>
+      <button class="icon-btn" type="button" id="bag-btn" aria-label="Open shopping bag">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+          <path d="M6 8h12l-1 12H7L6 8z"/>
+          <path d="M9 8V7a3 3 0 0 1 6 0v1"/>
+        </svg>
+        <span class="bag-count hidden" id="bag-count">0</span>
+      </button>
+    </div>
+  </header>
+
+  <main id="top">
+    <section class="hero">
+      <p class="hero-kicker">One of one vintage, hung daily</p>
+      <h1>Styles ranging from vintage to Y2K</h1>
+      <p class="hero-lead">Sleepwear drops, satin slips, velour tracksets, and prairie pieces from a small Oklahoma City rack. Every garment is measured flat and sold once.</p>
+    </section>
+
+    <section class="era-stage" aria-labelledby="era-heading">
+      <h2 id="era-heading" class="hidden">Shop by era</h2>
+      <div class="clothesline" aria-hidden="true"></div>
+      <div class="era-rail" id="era-rail" role="toolbar" aria-label="Clothing eras"></div>
+      <p class="era-mood" id="era-mood"></p>
+    </section>
+
+    <section class="toolbar" aria-label="Rack filters">
+      <div class="search-row">
+        <input id="search" type="search" placeholder="Search the rack: slip, velour, lace..." autocomplete="off">
+        <select id="sort" aria-label="Sort pieces">
+          <option value="featured">Sort: rack order</option>
+          <option value="price-asc">Price: low to high</option>
+          <option value="price-desc">Price: high to low</option>
+          <option value="name">Name: A to Z</option>
+        </select>
+      </div>
+      <div class="chip-row" id="category-chips"></div>
+      <div class="chip-row" id="size-chips"></div>
+    </section>
+
+    <div class="rack-meta">
+      <span id="rack-count">0 pieces</span>
+      <span>Measured flat, pit to pit</span>
+    </div>
+
+    <section class="rack" id="rack" aria-live="polite"></section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <div class="footer-brand">
+        <span id="footer-logo"></span>
+        <div>
+          <strong>Lavenderly Threads</strong>
+          <p class="fine-print">Oklahoma City vintage. New styles added daily.</p>
+        </div>
+      </div>
+      <nav class="footer-links" aria-label="Shop links">
+        <a href="https://www.instagram.com/lavenderlythreads/" rel="noopener noreferrer">Instagram</a>
+        <a href="https://depop.app.link/S6o0bopVX7b" rel="noopener noreferrer">Depop</a>
+        <a href="https://posh.mk/VniMBnwVX7b" rel="noopener noreferrer">Poshmark</a>
+        <a href="https://vinted.com/member/3205856193-lavenderlysells" rel="noopener noreferrer">Vinted</a>
+      </nav>
+      <p class="fine-print">Prototype storefront. Checkout is simulated. Pieces shown are a curated sample of the Lavenderly Threads rack.</p>
+    </div>
+  </footer>
+
+  <div class="overlay" id="overlay" hidden></div>
+
+  <aside class="drawer" id="cart-drawer" role="dialog" aria-modal="true" aria-labelledby="cart-title" hidden>
+    <div class="drawer-head">
+      <h2 id="cart-title">Your bag</h2>
+      <button class="icon-btn" type="button" data-close="cart" aria-label="Close bag">×</button>
+    </div>
+    <div class="drawer-body" id="cart-body"></div>
+  </aside>
+
+  <aside class="drawer" id="account-drawer" role="dialog" aria-modal="true" aria-labelledby="account-title" hidden>
+    <div class="drawer-head">
+      <h2 id="account-title">Account</h2>
+      <button class="icon-btn" type="button" data-close="account" aria-label="Close account">×</button>
+    </div>
+    <div class="drawer-body" id="account-body"></div>
+  </aside>
+
+  <div class="modal" id="product-modal" role="dialog" aria-modal="true" aria-labelledby="product-title" hidden>
+    <div class="modal-head">
+      <h2 id="product-title">Piece</h2>
+      <button class="icon-btn" type="button" data-close="product" aria-label="Close piece">×</button>
+    </div>
+    <div class="modal-body" id="product-body"></div>
+  </div>
+
+  <div class="modal" id="checkout-modal" role="dialog" aria-modal="true" aria-labelledby="checkout-title" hidden>
+    <div class="modal-head">
+      <h2 id="checkout-title">Checkout</h2>
+      <button class="icon-btn" type="button" data-close="checkout" aria-label="Close checkout">×</button>
+    </div>
+    <div class="modal-body" id="checkout-body"></div>
+  </div>
+
+  <div class="modal" id="google-modal" role="dialog" aria-modal="true" aria-labelledby="google-title" hidden>
+    <div class="modal-head">
+      <h2 id="google-title">Sign in with Google</h2>
+      <button class="icon-btn" type="button" data-close="google" aria-label="Close Google sign in">×</button>
+    </div>
+    <div class="modal-body" id="google-body"></div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="js/catalog.js"></script>
+  <script src="js/illustrations.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

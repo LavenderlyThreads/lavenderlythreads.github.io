@@ -1,1 +1,23 @@
-# lavenderlythreads.github.io
+# Lavenderly Threads
+
+Static storefront prototype for [lavenderlythreads.github.io](https://lavenderlythreads.github.io).
+
+GitHub Pages serves this repository from `main` at the site root. Open `index.html` through any static file host. No server runtime is required.
+
+## Local preview
+
+```bash
+python3 -m http.server 8080
+```
+
+Then visit `http://localhost:8080`.
+
+## What is in the prototype
+
+- Era hanging tags for All Eras, 70s, 80s, 90s, and Y2K / 2000s
+- Category, size, search, and price sorting
+- Product lookbook cards with a detail modal
+- Bag drawer persisted in `localStorage`
+- Prototype Google sign-in, guest checkout, wishlist, and order history
+
+Checkout is simulated. Auth is structured so Firebase Auth or Supabase Auth can replace the prototype later.
