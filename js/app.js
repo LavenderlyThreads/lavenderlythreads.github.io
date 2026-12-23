@@ -5,11 +5,16 @@
     wish: "lavenderly.wishlist",
     user: "lavenderly.user",
     orders: "lavenderly.orders",
-    sold: "lavenderly.sold"
+    sold: "lavenderly.sold",
+    collage: "lavenderly.collage",
+    collageBackdrop: "lavenderly.collageBackdrop",
+    collageLayout: "lavenderly.collageLayout"
   };
 
   var SHIP_THRESHOLD = 50;
   var SHIP_FEE = 8;
+  var COLLAGE_MAX = 4;
+  var REST_ANGLES = [-3, 2, -1.5, 2.5, -2];
 
   var DEMO_ACCOUNTS = [
     { id: "g-ada", name: "Ada Moreau", email: "ada.moreau@gmail.com", color: "#6b4a7c" },
@@ -28,11 +33,23 @@
     user: null,
     orders: [],
     soldIds: [],
+    collage: [],
+    collageBackdrop: "cream",
+    collageLayout: {},
+    collageSeed: 1,
     checkout: { step: 1, mode: null, shipping: {} },
-    activeProduct: null
+    activeProduct: null,
+    justSold: [],
+    flipped: {}
   };
 
   var els = {};
+  var reduceMotion = false;
+  var eraAnim = { token: 0, timers: [] };
+  var tagPhysics = {};
+  var pendulumRaf = 0;
+  var lastPendulum = 0;
+  var freshDrag = { active: false, moved: false, startX: 0, scroll: 0 };
 
   function $(id) {
     return document.getElementById(id);
@@ -53,6 +70,14 @@
 
   function money(n) {
     return "$" + n.toFixed(2);
+  }
+
+  function escapeHtml(value) {
+    return String(value || "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
   }
 
   function catalog() {
@@ -80,6 +105,9 @@
     saveJSON(STORAGE.cart, state.cart);
     saveJSON(STORAGE.wish, state.wish);
     saveJSON(STORAGE.sold, state.soldIds);
+    saveJSON(STORAGE.collage, state.collage);
+    saveJSON(STORAGE.collageBackdrop, state.collageBackdrop);
+    saveJSON(STORAGE.collageLayout, state.collageLayout);
     if (state.user) saveJSON(STORAGE.user, state.user);
     else localStorage.removeItem(STORAGE.user);
     saveJSON(STORAGE.orders, state.orders);
@@ -91,10 +119,16 @@
     state.user = loadJSON(STORAGE.user, null);
     state.orders = loadJSON(STORAGE.orders, []);
     state.soldIds = loadJSON(STORAGE.sold, []);
+    state.collage = loadJSON(STORAGE.collage, []);
+    state.collageBackdrop = loadJSON(STORAGE.collageBackdrop, "cream");
+    state.collageLayout = loadJSON(STORAGE.collageLayout, {});
     state.cart = state.cart.filter(function (id) {
       var p = findProduct(id);
       return p && !p.sold;
     });
+    state.collage = state.collage.filter(function (id) {
+      return !!findProduct(id);
+    }).slice(0, COLLAGE_MAX);
   }
 
   function matchesCategory(product) {
@@ -121,10 +155,23 @@
     return list;
   }
 
+  function newestDrops() {
+    return catalog().slice().sort(function (a, b) {
+      return String(b.dropped).localeCompare(String(a.dropped));
+    }).slice(0, 6);
+  }
+
   function cartSubtotal() {
     return state.cart.reduce(function (sum, id) {
       var p = findProduct(id);
       return sum + (p ? p.price : 0);
+    }, 0);
+  }
+
+  function collageSubtotal() {
+    return state.collage.reduce(function (sum, id) {
+      var p = findProduct(id);
+      return sum + (p && !p.sold ? p.price : 0);
     }, 0);
   }
 
@@ -133,16 +180,166 @@
     return sub >= SHIP_THRESHOLD ? 0 : SHIP_FEE;
   }
 
-  function setEra(era) {
-    state.era = era;
-    document.body.setAttribute("data-era", era);
-    var mood = window.LT_ERAS.filter(function (e) { return e.id === era; })[0];
-    els.mood.textContent = mood ? mood.mood : "";
-    renderEras();
-    renderRack();
+  function prefersReduce() {
+    return window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   }
 
-  function renderEras() {
+  function clearEraTimers() {
+    eraAnim.timers.forEach(function (id) { clearTimeout(id); });
+    eraAnim.timers = [];
+  }
+
+  function later(fn, ms) {
+    var id = setTimeout(fn, ms);
+    eraAnim.timers.push(id);
+    return id;
+  }
+
+  function eraMeta(era) {
+    return window.LT_ERAS.filter(function (e) { return e.id === era; })[0];
+  }
+
+  function restAngle(index, eraId) {
+    if (state.era === eraId) return 0;
+    return REST_ANGLES[index] || 0;
+  }
+
+  function restDrop(eraId) {
+    return state.era === eraId ? 10 : 0;
+  }
+
+  function applyTagTransform(tag, index) {
+    var id = tag.getAttribute("data-era");
+    var phys = tagPhysics[id] || { angle: restAngle(index, id), drop: restDrop(id) };
+    var drop = phys.drop;
+    if (state.era === id) drop = Math.max(drop, 10);
+    tag.style.transform = "rotate(" + phys.angle.toFixed(2) + "deg) translateY(" + drop.toFixed(2) + "px)";
+  }
+
+  function seedTagPhysics() {
+    var tags = els.eraRail.querySelectorAll(".era-tag");
+    tags.forEach(function (tag, index) {
+      var id = tag.getAttribute("data-era");
+      if (!tagPhysics[id]) {
+        tagPhysics[id] = { angle: restAngle(index, id), vel: 0, drop: restDrop(id), dropVel: 0 };
+      } else {
+        tagPhysics[id].drop = restDrop(id);
+      }
+      applyTagTransform(tag, index);
+    });
+  }
+
+  function startPendulum() {
+    if (reduceMotion || pendulumRaf) return;
+    lastPendulum = performance.now();
+    pendulumRaf = requestAnimationFrame(tickPendulum);
+  }
+
+  function tickPendulum(now) {
+    var dt = Math.min(0.032, (now - lastPendulum) / 1000);
+    lastPendulum = now;
+    var tags = els.eraRail.querySelectorAll(".era-tag");
+    var moving = false;
+    tags.forEach(function (tag, index) {
+      var id = tag.getAttribute("data-era");
+      var phys = tagPhysics[id];
+      if (!phys) return;
+      var target = restAngle(index, id);
+      var targetDrop = restDrop(id);
+      var acc = -28 * (phys.angle - target) - 6.2 * phys.vel;
+      phys.vel += acc * dt;
+      phys.angle += phys.vel * dt;
+      var dropAcc = -34 * (phys.drop - targetDrop) - 8 * phys.dropVel;
+      phys.dropVel += dropAcc * dt;
+      phys.drop += phys.dropVel * dt;
+      if (Math.abs(phys.vel) > 0.04 || Math.abs(phys.angle - target) > 0.05 || Math.abs(phys.dropVel) > 0.04 || Math.abs(phys.drop - targetDrop) > 0.08) {
+        moving = true;
+      } else {
+        phys.angle = target;
+        phys.vel = 0;
+        phys.drop = targetDrop;
+        phys.dropVel = 0;
+      }
+      applyTagTransform(tag, index);
+    });
+    if (moving) pendulumRaf = requestAnimationFrame(tickPendulum);
+    else pendulumRaf = 0;
+  }
+
+  function swingTags(clickedId) {
+    var tags = Array.prototype.slice.call(els.eraRail.querySelectorAll(".era-tag"));
+    var idx = -1;
+    tags.forEach(function (tag, i) {
+      if (tag.getAttribute("data-era") === clickedId) idx = i;
+    });
+    tags.forEach(function (tag, i) {
+      var id = tag.getAttribute("data-era");
+      if (!tagPhysics[id]) tagPhysics[id] = { angle: restAngle(i, id), vel: 0, drop: restDrop(id), dropVel: 0 };
+      var dist = i - idx;
+      if (reduceMotion) {
+        tagPhysics[id].angle = restAngle(i, id);
+        tagPhysics[id].drop = restDrop(id);
+        applyTagTransform(tag, i);
+        return;
+      }
+      if (dist === 0) {
+        tagPhysics[id].vel += 16;
+        tagPhysics[id].dropVel += 18;
+      } else if (Math.abs(dist) === 1) {
+        tagPhysics[id].vel += dist > 0 ? -11 : 11;
+      } else if (Math.abs(dist) === 2) {
+        tagPhysics[id].vel += dist > 0 ? 6 : -6;
+      }
+    });
+    startPendulum();
+  }
+
+  function showEraFlash(era) {
+    if (reduceMotion) return;
+    var meta = eraMeta(era);
+    els.flashDate.textContent = meta ? meta.flash : era;
+    els.flash.hidden = false;
+    later(function () {
+      els.flash.hidden = true;
+    }, 430);
+  }
+
+  function setEra(era, opts) {
+    opts = opts || {};
+    var animate = opts.animate !== false;
+    var changed = era !== state.era;
+    if (!changed && animate) {
+      renderEras(true);
+      if (opts.swing !== false) swingTags(era);
+      return;
+    }
+    if (animate) {
+      clearEraTimers();
+      eraAnim.token += 1;
+    }
+    state.era = era;
+    document.body.setAttribute("data-era", era);
+    var mood = eraMeta(era);
+    renderEras(true);
+    if (opts.swing !== false) swingTags(era);
+    if (animate && !reduceMotion) {
+      els.mood.classList.add("is-fading");
+      later(function () {
+        els.mood.textContent = mood ? mood.mood : "";
+        els.mood.classList.remove("is-fading");
+      }, 140);
+      showEraFlash(era);
+      sweepRack();
+    } else {
+      els.mood.textContent = mood ? mood.mood : "";
+      els.mood.classList.remove("is-fading");
+      renderRack();
+    }
+    renderFreshDrops();
+  }
+
+  function renderEras(keepPhysics) {
+    if (!keepPhysics) tagPhysics = {};
     els.eraRail.innerHTML = window.LT_ERAS.map(function (era) {
       var pressed = state.era === era.id ? "true" : "false";
       return (
@@ -154,6 +351,7 @@
         "</span></button>"
       );
     }).join("");
+    seedTagPhysics();
   }
 
   function renderChips() {
@@ -170,29 +368,117 @@
       }).join("");
   }
 
-  function renderRack() {
+  function soldStampHTML(id) {
+    var thump = state.justSold.indexOf(id) !== -1 && !reduceMotion ? " is-thump" : "";
+    return '<span class="sold-stamp' + thump + '" aria-hidden="true">SOLD</span>';
+  }
+
+  function cardHTML(p) {
+    var pinned = state.collage.indexOf(p.id) !== -1;
+    var inBag = state.cart.indexOf(p.id) !== -1;
+    var flipped = !!state.flipped[p.id];
+    return (
+      '<article class="card' + (flipped ? " is-flipped" : "") + '" data-id="' + p.id + '">' +
+      '<div class="flip-scene"><div class="flip-inner">' +
+      '<div class="polaroid polaroid-front">' +
+      window.LT_eraStamp(state.era) +
+      '<button class="look-hit" type="button" data-open="' + p.id + '">' +
+      '<div class="look-frame">' + window.LT_illustrate(p) + "</div>" +
+      '<div class="card-caption">' +
+      '<div class="card-era">' + p.eraLabel + " · size " + p.size + "</div>" +
+      "<h2>" + escapeHtml(p.name) + "</h2>" +
+      '<div class="card-row"><span>' + p.categoryLabel + '</span><span class="price">' + money(p.price) + "</span></div>" +
+      '<div class="badge-row">' +
+      '<span class="badge">1 of 1</span>' +
+      '<span class="badge">Grade ' + p.conditionGrade + "</span>" +
+      (p.sold ? '<span class="badge sold">Sold</span>' : "") +
+      "</div></div></button>" +
+      '<div class="card-tools">' +
+      '<button class="flip-tab" type="button" data-flip="' + p.id + '">Flip card</button>' +
+      '<button class="pin-mini" type="button" data-pin="' + p.id + '" aria-pressed="' + pinned + '">' + (pinned ? "Pinned" : "Pin to collage") + "</button>" +
+      '<button class="add-mini" type="button" data-add="' + p.id + '"' + (p.sold || inBag ? " disabled" : "") + ">" + (p.sold ? "Sold" : inBag ? "In bag" : "Add") + "</button>" +
+      "</div>" +
+      (p.sold ? soldStampHTML(p.id) : "") +
+      "</div>" +
+      '<div class="polaroid polaroid-back">' +
+      '<p class="back-kicker">' + p.eraLabel + " · Grade " + p.conditionGrade + "</p>" +
+      "<h3>" + escapeHtml(p.name) + "</h3>" +
+      '<div class="hand-notes">' +
+      "<p>Pit to pit: " + p.measurements.pit + "</p>" +
+      "<p>Waist: " + p.measurements.waist + "</p>" +
+      "<p>Length: " + p.measurements.length + "</p>" +
+      "<p>" + p.measurements.extra + "</p>" +
+      "<p>" + p.fabric + "</p>" +
+      "<p>Grade " + p.conditionGrade + ": " + p.condition + "</p>" +
+      "<p>" + p.styleTip + "</p>" +
+      "</div>" +
+      '<div class="back-actions">' +
+      '<button class="ghost-btn" type="button" data-flip="' + p.id + '">Flip back</button>' +
+      '<button class="ghost-btn" type="button" data-open="' + p.id + '">Open details</button>' +
+      '<button class="solid-btn" type="button" data-add="' + p.id + '"' + (p.sold || inBag ? " disabled" : "") + ">" + (p.sold ? "Sold" : "Add to bag") + "</button>" +
+      "</div>" +
+      (p.sold ? soldStampHTML(p.id) : "") +
+      "</div></div></div></article>"
+    );
+  }
+
+  function paintRack() {
     var list = filtered();
     els.rackCount.textContent = list.length + (list.length === 1 ? " piece" : " pieces");
     if (!list.length) {
       els.rack.innerHTML = '<p class="empty-rack">Nothing on this hook right now. Try another era, size, or search.</p>';
       return;
     }
-    els.rack.innerHTML = list.map(function (p) {
+    els.rack.innerHTML = list.map(cardHTML).join("");
+  }
+
+  function renderRack() {
+    paintRack();
+  }
+
+  function sweepRack() {
+    var token = eraAnim.token;
+    if (reduceMotion) {
+      paintRack();
+      return;
+    }
+    var cards = els.rack.querySelectorAll(".card");
+    if (!cards.length) {
+      paintRack();
+      incomingSweep(token);
+      return;
+    }
+    cards.forEach(function (card, i) {
+      card.style.setProperty("--sweep-i", String(i));
+      card.classList.add("is-sweep-out");
+    });
+    later(function () {
+      if (token !== eraAnim.token) return;
+      paintRack();
+      incomingSweep(token);
+    }, 190);
+  }
+
+  function incomingSweep(token) {
+    if (token !== eraAnim.token) return;
+    var cards = els.rack.querySelectorAll(".card");
+    cards.forEach(function (card, i) {
+      card.style.setProperty("--sweep-i", String(Math.min(i, 8)));
+      card.classList.add("is-sweep-in");
+    });
+  }
+
+  function renderFreshDrops() {
+    var drops = newestDrops();
+    els.freshTrack.innerHTML = drops.map(function (p) {
       return (
-        '<button class="card" type="button" data-open="' + p.id + '">' +
-        '<div class="polaroid">' +
+        '<button class="fresh-card" type="button" data-open="' + p.id + '">' +
+        '<span class="pin" aria-hidden="true"></span>' +
+        '<div class="fresh-polaroid">' +
         '<div class="look-frame">' + window.LT_illustrate(p) + "</div>" +
-        '<div class="card-caption">' +
-        '<div class="card-era">' + p.eraLabel + " · size " + p.size + "</div>" +
-        "<h2>" + p.name + "</h2>" +
-        '<div class="card-row"><span>' + p.categoryLabel + '</span><span class="price">' + money(p.price) + "</span></div>" +
-        '<div class="badge-row">' +
-        '<span class="badge">1 of 1</span>' +
-        '<span class="badge">Grade ' + p.conditionGrade + "</span>" +
-        (p.sold ? '<span class="badge sold">Sold</span>' : "") +
-        "</div>" +
-        '<div class="card-detail">Pit ' + p.measurements.pit + " · Length " + p.measurements.length + " · Waist " + p.measurements.waist + "</div>" +
-        "</div></div></button>"
+        '<div class="fresh-caption"><strong>' + escapeHtml(p.name) + "</strong><span>" + p.eraLabel + " · " + money(p.price) + (p.sold ? " · Sold" : "") + "</span></div>" +
+        (p.sold ? soldStampHTML(p.id) : "") +
+        "</div></button>"
       );
     }).join("");
   }
@@ -200,8 +486,10 @@
   function updateCounts() {
     els.bagCount.textContent = String(state.cart.length);
     els.wishCount.textContent = String(state.wish.length);
+    els.collageCount.textContent = String(state.collage.length);
     els.bagCount.classList.toggle("hidden", state.cart.length === 0);
     els.wishCount.classList.toggle("hidden", state.wish.length === 0);
+    els.collageCount.classList.toggle("hidden", state.collage.length === 0);
     els.accountBtn.querySelector(".label").textContent = state.user ? state.user.name.split(" ")[0] : "Account";
   }
 
@@ -227,6 +515,142 @@
     els.overlay.classList.remove("is-open");
     els.overlay.hidden = true;
     document.body.style.overflow = "";
+  }
+
+  function defaultLayout(id, index) {
+    var spots = [
+      { x: 18, y: 22, rot: -7 },
+      { x: 148, y: 36, rot: 6 },
+      { x: 78, y: 128, rot: -3 },
+      { x: 196, y: 142, rot: 8 }
+    ];
+    var spot = spots[index % spots.length];
+    return { x: spot.x, y: spot.y, rot: spot.rot };
+  }
+
+  function ensureLayout() {
+    state.collage.forEach(function (id, index) {
+      if (!state.collageLayout[id]) state.collageLayout[id] = defaultLayout(id, index);
+    });
+  }
+
+  function renderCollage() {
+    ensureLayout();
+    var sub = collageSubtotal();
+    var remain = Math.max(0, SHIP_THRESHOLD - sub);
+    var pct = Math.min(100, (sub / SHIP_THRESHOLD) * 100);
+    var pins = state.collage.map(function (id) {
+      var p = findProduct(id);
+      if (!p) return "";
+      var lay = state.collageLayout[id] || defaultLayout(id, 0);
+      return (
+        '<button class="collage-pin" type="button" data-open="' + p.id + '" style="left:' + lay.x + "px;top:" + lay.y + 'px;--pin-rot:' + lay.rot + 'deg">' +
+        '<span class="washi-bit" aria-hidden="true"></span>' +
+        '<div class="mini-polaroid">' +
+        '<div class="look-frame">' + window.LT_illustrate(p) + "</div>" +
+        '<span class="mini-name">' + escapeHtml(p.name) + "</span>" +
+        (p.sold ? soldStampHTML(p.id) : "") +
+        "</div></button>"
+      );
+    }).join("");
+    var list = state.collage.map(function (id) {
+      var p = findProduct(id);
+      if (!p) return "";
+      return '<div class="wish-mini"><span>' + escapeHtml(p.name) + (p.sold ? " (sold)" : "") + " · " + money(p.price) + '</span><button class="ghost-btn" type="button" data-unpin="' + p.id + '">Remove</button></div>';
+    }).join("") || "<p>Pin up to four pieces from the rack or a product card.</p>";
+
+    els.collageBody.innerHTML =
+      "<p>Pin three or four pieces, shuffle the layout, then add the outfit in one click.</p>" +
+      '<div class="swatch-row" role="group" aria-label="Collage backdrop">' +
+      '<button class="swatch swatch-cream" type="button" data-backdrop="cream" aria-pressed="' + (state.collageBackdrop === "cream") + '" aria-label="Cream paper"></button>' +
+      '<button class="swatch swatch-gingham" type="button" data-backdrop="gingham" aria-pressed="' + (state.collageBackdrop === "gingham") + '" aria-label="Lilac gingham"></button>' +
+      '<button class="swatch swatch-graph" type="button" data-backdrop="graph" aria-pressed="' + (state.collageBackdrop === "graph") + '" aria-label="Vintage graph paper"></button>' +
+      "</div>" +
+      '<div class="collage-board bg-' + state.collageBackdrop + '">' + (pins || '<p class="fine-print" style="padding:18px">The corkboard is waiting for Polaroids.</p>') + "</div>" +
+      list +
+      '<div class="ship-progress"><p>' + (remain > 0 ? money(remain) + " away from free domestic shipping" : "This outfit hits free domestic shipping") + "</p>" +
+      '<div class="meter" aria-hidden="true"><span style="width:' + pct + '%"></span></div></div>' +
+      '<div class="totals-row"><span>Outfit subtotal</span><span>' + money(sub) + "</span></div>" +
+      '<div class="collage-actions">' +
+      '<button class="ghost-btn" type="button" id="collage-shuffle">Shuffle layout</button>' +
+      '<button class="ghost-btn" type="button" id="collage-nudge">Nudge pieces</button>' +
+      '<button class="solid-btn" type="button" id="collage-add"' + (state.collage.length ? "" : " disabled") + ">Add full outfit to bag</button>" +
+      "</div>";
+  }
+
+  function openCollage() {
+    renderCollage();
+    els.collagePanel.hidden = false;
+  }
+
+  function closeCollage() {
+    els.collagePanel.hidden = true;
+  }
+
+  function togglePin(id) {
+    var i = state.collage.indexOf(id);
+    if (i !== -1) {
+      state.collage.splice(i, 1);
+      delete state.collageLayout[id];
+      persist();
+      updateCounts();
+      renderRack();
+      if (!els.collagePanel.hidden) renderCollage();
+      if (state.activeProduct === id && !els.productModal.hidden) renderProduct(id);
+      toast("Removed from collage");
+      return;
+    }
+    if (state.collage.length >= COLLAGE_MAX) {
+      toast("The collage holds four pieces");
+      return;
+    }
+    state.collage.push(id);
+    state.collageLayout[id] = defaultLayout(id, state.collage.length - 1);
+    persist();
+    updateCounts();
+    renderRack();
+    if (!els.collagePanel.hidden) renderCollage();
+    if (state.activeProduct === id && !els.productModal.hidden) renderProduct(id);
+    toast("Pinned to collage");
+  }
+
+  function shuffleCollage(nudgeOnly) {
+    state.collageSeed += 1;
+    state.collage.forEach(function (id, index) {
+      var base = defaultLayout(id, index);
+      var wobble = nudgeOnly ? 8 : 22;
+      state.collageLayout[id] = {
+        x: Math.max(8, Math.min(230, base.x + ((state.collageSeed * (index + 3)) % wobble) - wobble / 2)),
+        y: Math.max(10, Math.min(170, base.y + ((state.collageSeed * (index + 5)) % wobble) - wobble / 2)),
+        rot: base.rot + ((state.collageSeed + index) % 7) - 3
+      };
+    });
+    persist();
+    renderCollage();
+  }
+
+  function addOutfitToBag() {
+    var added = 0;
+    var skipped = 0;
+    state.collage.forEach(function (id) {
+      var p = findProduct(id);
+      if (!p || p.sold) {
+        skipped += 1;
+        return;
+      }
+      if (state.cart.indexOf(id) === -1) {
+        state.cart.push(id);
+        added += 1;
+      }
+    });
+    persist();
+    updateCounts();
+    renderRack();
+    renderFreshDrops();
+    if (!els.collagePanel.hidden) renderCollage();
+    if (added) toast("Added " + added + (added === 1 ? " piece" : " pieces") + " from the outfit");
+    else if (skipped) toast("Sold pieces stayed on the collage");
+    else toast("Those pieces are already in your bag");
   }
 
   function renderCart() {
@@ -271,18 +695,24 @@
     els.productTitle.textContent = p.name;
     var wished = state.wish.indexOf(p.id) !== -1;
     var inBag = state.cart.indexOf(p.id) !== -1;
+    var pinned = state.collage.indexOf(p.id) !== -1;
     els.productBody.innerHTML =
       '<div class="product-layout">' +
-      '<div class="polaroid"><div class="look-frame">' + window.LT_illustrate(p) + "</div></div>" +
+      '<div class="polaroid"><div class="look-frame">' + window.LT_illustrate(p) + "</div>" +
+      (p.sold ? soldStampHTML(p.id) : "") +
+      "</div></div>" +
       "<div>" +
       '<p class="card-era">' + p.eraLabel + " · " + p.categoryLabel + " · size " + p.size + "</p>" +
       '<p class="price" style="font-size:1.2rem">' + money(p.price) + "</p>" +
-      '<div class="badge-row"><span class="badge">1 of 1</span><span class="badge">' + p.condition + '</span>' +
+      '<div class="badge-row"><span class="badge">1 of 1</span><span class="badge">' + p.condition + "</span>" +
       (p.sold ? '<span class="badge sold">Sold</span>' : "") + "</div>" +
       "<p>" + p.description + "</p>" +
       "<p><strong>Styling:</strong> " + p.styling + "</p>" +
       "<p><strong>Condition notes:</strong> " + p.conditionNotes + "</p>" +
-      "<p><strong>Fabric:</strong> " + p.fabric + "</p>" +
+      '<div class="care-measure">' +
+      window.LT_careTag(p) +
+      window.LT_measureDiagram(p) +
+      "</div>" +
       '<table class="measure-table"><tbody>' +
       "<tr><th>Pit to pit</th><td>" + p.measurements.pit + "</td></tr>" +
       "<tr><th>Length</th><td>" + p.measurements.length + "</td></tr>" +
@@ -291,6 +721,7 @@
       "</tbody></table>" +
       '<div class="product-actions">' +
       '<button class="ghost-btn heart-btn" type="button" id="wish-toggle" aria-pressed="' + wished + '">' + (wished ? "Saved to wishlist" : "Save to wishlist") + "</button>" +
+      '<button class="ghost-btn" type="button" id="pin-toggle">' + (pinned ? "Pinned to collage" : "Pin to collage") + "</button>" +
       '<button class="solid-btn" type="button" id="add-bag"' + (p.sold || inBag ? " disabled" : "") + ">" +
       (p.sold ? "Sold from the rack" : inBag ? "Already in bag" : "Add to bag") +
       "</button></div>" +
@@ -392,12 +823,12 @@
       var email = s.email || (state.user ? state.user.email : "");
       els.checkoutBody.innerHTML = steps +
         '<form id="ship-form" class="form-grid">' +
-        '<label>Full name <input name="name" required value="' + escapeAttr(name) + '"></label>' +
-        '<label>Email <input name="email" type="email" required value="' + escapeAttr(email) + '"></label>' +
-        '<label>Street address <input name="street" required value="' + escapeAttr(s.street || "") + '"></label>' +
-        '<label>City <input name="city" required value="' + escapeAttr(s.city || "Oklahoma City") + '"></label>' +
-        '<label>State <input name="region" required value="' + escapeAttr(s.region || "OK") + '"></label>' +
-        '<label>ZIP <input name="zip" required value="' + escapeAttr(s.zip || "") + '"></label>' +
+        '<label>Full name <input name="name" required value="' + escapeHtml(name) + '"></label>' +
+        '<label>Email <input name="email" type="email" required value="' + escapeHtml(email) + '"></label>' +
+        '<label>Street address <input name="street" required value="' + escapeHtml(s.street || "") + '"></label>' +
+        '<label>City <input name="city" required value="' + escapeHtml(s.city || "Oklahoma City") + '"></label>' +
+        '<label>State <input name="region" required value="' + escapeHtml(s.region || "OK") + '"></label>' +
+        '<label>ZIP <input name="zip" required value="' + escapeHtml(s.zip || "") + '"></label>' +
         '<p class="form-error" id="ship-error"></p>' +
         '<button class="solid-btn" type="submit">Continue to payment</button>' +
         "</form>";
@@ -407,7 +838,7 @@
       els.checkoutBody.innerHTML = steps +
         "<p>Simulated payment. No card is charged in this prototype.</p>" +
         '<form id="pay-form" class="form-grid">' +
-        '<label>Name on card <input name="cardName" required value="' + escapeAttr(state.checkout.shipping.name || "") + '"></label>' +
+        '<label>Name on card <input name="cardName" required value="' + escapeHtml(state.checkout.shipping.name || "") + '"></label>' +
         '<label>Card number <input name="cardNumber" inputmode="numeric" required placeholder="ACCT-000015"></label>' +
         '<label>Expiry <input name="expiry" required placeholder="08/28"></label>' +
         '<label>CVC <input name="cvc" required placeholder="123"></label>' +
@@ -428,13 +859,14 @@
 
   function checkoutSummaryHTMLFor(order) {
     return order.items.map(function (item) {
-      return '<div class="totals-row"><span>' + item.name + "</span><span>" + money(item.price) + "</span></div>";
+      return (
+        '<div class="confirm-piece">' +
+        '<div class="totals-row"><span>' + item.name + "</span><span>" + money(item.price) + "</span></div>" +
+        soldStampHTML(item.id) +
+        "</div>"
+      );
     }).join("") +
       '<div class="totals-row"><strong>Total</strong><strong>' + money(order.total) + "</strong></div>";
-  }
-
-  function escapeAttr(value) {
-    return String(value || "").replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
   }
 
   function placeOrder() {
@@ -459,12 +891,14 @@
     items.forEach(function (item) {
       if (state.soldIds.indexOf(item.id) === -1) state.soldIds.push(item.id);
     });
+    state.justSold = items.map(function (item) { return item.id; });
     state.cart = [];
     state.checkout.order = order;
     state.checkout.step = 4;
     persist();
     updateCounts();
     renderRack();
+    renderFreshDrops();
     renderCheckout();
   }
 
@@ -478,6 +912,7 @@
     state.cart.push(id);
     persist();
     updateCounts();
+    renderRack();
     toast("Added to bag");
   }
 
@@ -487,6 +922,60 @@
     else state.wish.splice(i, 1);
     persist();
     updateCounts();
+  }
+
+  function flipCard(id) {
+    state.flipped[id] = !state.flipped[id];
+    var card = els.rack.querySelector('.card[data-id="' + id + '"]');
+    if (card) card.classList.toggle("is-flipped", !!state.flipped[id]);
+  }
+
+  function openProduct(id) {
+    renderProduct(id);
+    openLayer("productModal");
+  }
+
+  function bindFreshDrag() {
+    var track = els.freshTrack;
+    track.addEventListener("pointerdown", function (e) {
+      freshDrag.active = true;
+      freshDrag.moved = false;
+      freshDrag.startX = e.clientX;
+      freshDrag.scroll = track.scrollLeft;
+      freshDrag.card = e.target.closest("[data-open]");
+      track.classList.add("is-dragging");
+    });
+    track.addEventListener("pointermove", function (e) {
+      if (!freshDrag.active) return;
+      var dx = e.clientX - freshDrag.startX;
+      if (Math.abs(dx) > 6) freshDrag.moved = true;
+      track.scrollLeft = freshDrag.scroll - dx;
+    });
+    function endDrag() {
+      if (!freshDrag.active) return;
+      freshDrag.active = false;
+      track.classList.remove("is-dragging");
+      if (freshDrag.moved) {
+        freshDrag.suppressClick = true;
+        setTimeout(function () {
+          freshDrag.suppressClick = false;
+          freshDrag.moved = false;
+        }, 0);
+      }
+    }
+    track.addEventListener("pointerup", endDrag);
+    track.addEventListener("pointercancel", endDrag);
+    track.addEventListener("pointerleave", function () {
+      if (freshDrag.active && !freshDrag.moved) endDrag();
+    });
+    track.addEventListener("click", function (e) {
+      if (freshDrag.suppressClick) {
+        e.preventDefault();
+        e.stopPropagation();
+        freshDrag.suppressClick = false;
+        freshDrag.moved = false;
+      }
+    }, true);
   }
 
   function bind() {
@@ -517,11 +1006,35 @@
       renderRack();
     });
     els.rack.addEventListener("click", function (e) {
-      var btn = e.target.closest("[data-open]");
-      if (!btn) return;
-      renderProduct(btn.getAttribute("data-open"));
-      openLayer("productModal");
+      var flip = e.target.closest("[data-flip]");
+      if (flip) {
+        flipCard(flip.getAttribute("data-flip"));
+        return;
+      }
+      var pin = e.target.closest("[data-pin]");
+      if (pin) {
+        togglePin(pin.getAttribute("data-pin"));
+        return;
+      }
+      var add = e.target.closest("[data-add]");
+      if (add) {
+        addToBag(add.getAttribute("data-add"));
+        return;
+      }
+      var open = e.target.closest("[data-open]");
+      if (open) openProduct(open.getAttribute("data-open"));
     });
+    els.freshTrack.addEventListener("click", function (e) {
+      var open = e.target.closest("[data-open]");
+      if (open) openProduct(open.getAttribute("data-open"));
+    });
+    els.freshPrev.addEventListener("click", function () {
+      els.freshTrack.scrollBy({ left: -220, behavior: reduceMotion ? "auto" : "smooth" });
+    });
+    els.freshNext.addEventListener("click", function () {
+      els.freshTrack.scrollBy({ left: 220, behavior: reduceMotion ? "auto" : "smooth" });
+    });
+    bindFreshDrag();
     els.bagBtn.addEventListener("click", function () {
       renderCart();
       openLayer("cartDrawer");
@@ -534,13 +1047,40 @@
       renderAccount();
       openLayer("accountDrawer");
     });
+    els.collageBtn.addEventListener("click", function () {
+      if (els.collagePanel.hidden) openCollage();
+      else closeCollage();
+    });
+    els.collageClose.addEventListener("click", closeCollage);
+    els.collageBody.addEventListener("click", function (e) {
+      var backdrop = e.target.closest("[data-backdrop]");
+      if (backdrop) {
+        state.collageBackdrop = backdrop.getAttribute("data-backdrop");
+        persist();
+        renderCollage();
+        return;
+      }
+      var unpin = e.target.closest("[data-unpin]");
+      if (unpin) {
+        togglePin(unpin.getAttribute("data-unpin"));
+        return;
+      }
+      if (e.target.id === "collage-shuffle") shuffleCollage(false);
+      if (e.target.id === "collage-nudge") shuffleCollage(true);
+      if (e.target.id === "collage-add") addOutfitToBag();
+      var open = e.target.closest("[data-open]");
+      if (open) openProduct(open.getAttribute("data-open"));
+    });
     els.overlay.addEventListener("click", closeLayers);
     document.addEventListener("click", function (e) {
       var close = e.target.closest("[data-close]");
       if (close) closeLayers();
     });
     document.addEventListener("keydown", function (e) {
-      if (e.key === "Escape") closeLayers();
+      if (e.key === "Escape") {
+        closeLayers();
+        closeCollage();
+      }
     });
 
     els.cartBody.addEventListener("click", function (e) {
@@ -550,6 +1090,7 @@
         persist();
         updateCounts();
         renderCart();
+        renderRack();
       }
       if (e.target.id === "checkout-btn") {
         state.checkout = { step: 1, mode: null, shipping: {} };
@@ -567,6 +1108,9 @@
         toggleWish(state.activeProduct);
         renderProduct(state.activeProduct);
       }
+      if (e.target.id === "pin-toggle" && state.activeProduct) {
+        togglePin(state.activeProduct);
+      }
     });
 
     els.accountBody.addEventListener("click", function (e) {
@@ -582,10 +1126,7 @@
         toast("Signed out");
       }
       var view = e.target.closest("[data-open]");
-      if (view) {
-        renderProduct(view.getAttribute("data-open"));
-        openLayer("productModal");
-      }
+      if (view) openProduct(view.getAttribute("data-open"));
     });
 
     els.googleBody.addEventListener("click", function (e) {
@@ -641,7 +1182,11 @@
         renderGoogle();
         openLayer("googleModal");
       }
-      if (e.target.id === "keep-shopping") closeLayers();
+      if (e.target.id === "keep-shopping") {
+        closeLayers();
+        renderRack();
+        renderFreshDrops();
+      }
     });
 
     els.checkoutBody.addEventListener("submit", function (e) {
@@ -666,9 +1211,12 @@
       }
       if (e.target.id === "pay-form") {
         e.preventDefault();
-        var p = e.target;
-        var num = p.cardNumber.value.replace(/\s/g, "");
-        if (!p.cardName.value.trim() || num.length < 12 || !p.expiry.value.trim() || !p.cvc.value.trim()) {
+        var form = e.target;
+        var cardName = form.querySelector('[name="cardName"]').value.trim();
+        var num = form.querySelector('[name="cardNumber"]').value.replace(/\D/g, "");
+        var expiry = form.querySelector('[name="expiry"]').value.trim();
+        var cvc = form.querySelector('[name="cvc"]').value.trim();
+        if (!cardName || num.length < 12 || !expiry || !cvc) {
           $("pay-error").textContent = "Enter a simulated card name, number, expiry, and CVC.";
           return;
         }
@@ -678,6 +1226,7 @@
   }
 
   function init() {
+    reduceMotion = prefersReduce();
     els = {
       eraRail: $("era-rail"),
       mood: $("era-mood"),
@@ -689,9 +1238,11 @@
       rackCount: $("rack-count"),
       bagBtn: $("bag-btn"),
       wishBtn: $("wish-btn"),
+      collageBtn: $("collage-btn"),
       accountBtn: $("account-btn"),
       bagCount: $("bag-count"),
       wishCount: $("wish-count"),
+      collageCount: $("collage-count"),
       overlay: $("overlay"),
       cartDrawer: $("cart-drawer"),
       cartBody: $("cart-body"),
@@ -704,14 +1255,22 @@
       checkoutBody: $("checkout-body"),
       googleModal: $("google-modal"),
       googleBody: $("google-body"),
-      toast: $("toast")
+      toast: $("toast"),
+      flash: $("era-flash"),
+      flashDate: $("era-flash-date"),
+      freshTrack: $("fresh-track"),
+      freshPrev: $("fresh-prev"),
+      freshNext: $("fresh-next"),
+      collagePanel: $("collage-panel"),
+      collageBody: $("collage-body"),
+      collageClose: $("collage-close")
     };
     $("brand-logo").innerHTML = window.LT_logoSvg({ size: 78 });
     $("footer-logo").innerHTML = window.LT_logoSvg({ size: 64 });
     hydrate();
     renderEras();
     renderChips();
-    setEra("all");
+    setEra("all", { animate: false, swing: false });
     updateCounts();
     bind();
   }
